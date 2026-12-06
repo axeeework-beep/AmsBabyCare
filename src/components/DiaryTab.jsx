@@ -333,6 +333,14 @@ export default function DiaryTab({
                     <Trash2 size={16} />
                   </button>
                 </div>
+                {item.photoThumbnail && (
+                  <img
+                    src={item.photoThumbnail}
+                    alt={item.label}
+                    className="photo-preview"
+                    style={{ maxHeight: 150 }}
+                  />
+                )}
                 <div className="chip-list">
                   <span className="chip danger">
                     {item.severity === 'severe' ? 'Сильная' : item.severity === 'moderate' ? 'Средняя' : 'Лёгкая'}

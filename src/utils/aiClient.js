@@ -483,6 +483,61 @@ export async function parseClarificationClient({ question, answer }) {
   }));
 }
 
+const REACTION_ANALYSIS_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    type: { type: 'STRING', enum: ['rash', 'redness', 'colic', 'stool', 'other'] },
+    label: { type: 'STRING' },
+    severity: { type: 'STRING', enum: ['mild', 'moderate', 'severe'] },
+    bodyArea: { type: 'STRING' },
+    needsClarification: { type: 'BOOLEAN' },
+    clarificationQuestion: { type: 'STRING' },
+    clarificationOptions: { type: 'ARRAY', items: { type: 'STRING' } },
+  },
+  required: ['type', 'label', 'severity', 'bodyArea', 'needsClarification', 'clarificationQuestion', 'clarificationOptions'],
+};
+
+export async function analyzeReactionPhotoClient({ imageBase64, mimeType = 'image/jpeg', notes = '' }) {
+  const apiKey = getClientGeminiKey();
+  if (!apiKey && !DEFAULT_PROXY_URL) {
+    throw new Error('ИИ-анализ недоступен в офлайн-режиме. Укажите симптомы вручную.');
+  }
+
+  const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
+  const parts = [
+    {
+      text: `Ты — заботливый помощник мамы для дневника аллергии у грудного ребёнка.
+Посмотри на фото проявления у малыша${notes.trim() ? ` (комментарий мамы: "${notes.trim()}")` : ''}.
+Определи:
+1. type: rash (сыпь/прыщики), redness (покраснение/сухость), stool (стул), other (другое).
+2. label: краткое точное описание на русском (например, "Мелкая красная сыпь на щёчках").
+3. severity: mild (лёгкая), moderate (средняя), severe (сильная).
+4. bodyArea: часть тела, если видна (например, "Щёки", "Сгиб локтя", "Животик").
+5. Если фото нечёткое, плохо видно кожу или непонятно (например, аллергия vs потничка/сухость/как давно появилось), поставь needsClarification: true, напиши короткий вопрос в clarificationQuestion и 2-3 варианта ответа в clarificationOptions. Если всё видно чётко — needsClarification: false, clarificationQuestion: "", clarificationOptions: [].
+Не ставь диагноз, описывай только видимые признаки.`,
+    },
+    {
+      inlineData: {
+        mimeType: mimeType || 'image/jpeg',
+        data: cleanBase64,
+      },
+    },
+  ];
+
+  const rawText = await callGeminiRest({
+    apiKey,
+    parts,
+    responseSchema: REACTION_ANALYSIS_SCHEMA,
+  });
+
+  const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  try {
+    return JSON.parse(cleanJson);
+  } catch {
+    throw new Error('Не удалось распознать ответ ИИ по фото. Попробуйте сделать снимок чётче.');
+  }
+}
+
 export async function generateAiRecommendationsClient({ products, reactions, recentMeals }) {
   const apiKey = getClientGeminiKey();
   if (!apiKey && !DEFAULT_PROXY_URL) return null;

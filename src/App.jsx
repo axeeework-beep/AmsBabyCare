@@ -233,6 +233,7 @@ export default function App() {
       severity: payload.severity || 'moderate',
       bodyArea: (payload.bodyArea || '').trim(),
       notes: (payload.notes || '').trim(),
+      photoThumbnail: payload.photoThumbnail ? payload.photoThumbnail.slice(0, 300000) : null,
     });
     saveLocalDB(db);
     setState(buildClientState(db));
