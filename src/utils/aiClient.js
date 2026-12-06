@@ -3,6 +3,7 @@ import { getClientGeminiKey } from './storage.js';
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-3.8-flash';
 const GEMINI_REST_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_PROXY_URL = import.meta.env.VITE_AI_PROXY_URL || '';
 
 const MEAL_ANALYSIS_SCHEMA = {
   type: 'OBJECT',
@@ -106,7 +107,35 @@ async function callGeminiOnce({ apiKey, model, parts, responseSchema }) {
   }
 }
 
+async function callProxy({ proxyUrl, parts, responseSchema }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 18000);
+  try {
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ parts, responseSchema }),
+      signal: controller.signal,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || `Ошибка прокси-сервера (${res.status})`);
+    }
+    return data.text || '';
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Превышено время ожидания ответа ИИ (18 сек).');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callGeminiRest({ apiKey, parts, responseSchema }) {
+  if (!apiKey && DEFAULT_PROXY_URL) {
+    return await callProxy({ proxyUrl: DEFAULT_PROXY_URL, parts, responseSchema });
+  }
   const attempts = [PRIMARY_MODEL, PRIMARY_MODEL, FALLBACK_MODEL];
   let lastError = null;
 
@@ -254,7 +283,7 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
 
 export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType = 'image/jpeg' }) {
   const apiKey = getClientGeminiKey();
-  if (!apiKey) {
+  if (!apiKey && !DEFAULT_PROXY_URL) {
     return fallbackAnalyzeMeal({ text, hasImage: Boolean(imageBase64) });
   }
 
@@ -327,7 +356,7 @@ export async function parseClarificationClient({ question, answer }) {
   }
 
   const apiKey = getClientGeminiKey();
-  if (!apiKey) {
+  if (!apiKey && !DEFAULT_PROXY_URL) {
     return fallbackAnalyzeMeal({ text: answer, hasImage: false }).ingredients;
   }
 
@@ -359,7 +388,7 @@ export async function parseClarificationClient({ question, answer }) {
 
 export async function generateAiRecommendationsClient({ products, reactions, recentMeals }) {
   const apiKey = getClientGeminiKey();
-  if (!apiKey) return null;
+  if (!apiKey && !DEFAULT_PROXY_URL) return null;
 
   const summaryPayload = {
     products: products.slice(0, 30).map((p) => ({
