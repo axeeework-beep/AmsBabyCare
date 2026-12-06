@@ -307,7 +307,7 @@ export default function App() {
             <Heart size={19} fill="currentColor" />
           </div>
           <div>
-            <div className="brand-title">AmsBabyCare</div>
+            <div className="brand-title">Дневник питания</div>
             <span className="brand-sub">Дневник ГВ • {state.settings?.babyName || 'Малыш'}</span>
           </div>
         </div>
