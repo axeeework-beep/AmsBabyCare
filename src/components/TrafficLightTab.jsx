@@ -50,6 +50,35 @@ export default function TrafficLightTab({ products }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {counts.all > 0 && (
+        <div className="card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, fontWeight: 700 }}>
+            <span>Профиль переносимости</span>
+            <span style={{ color: 'var(--text-muted)' }}>Всего: {counts.all}</span>
+          </div>
+          <div className="traffic-bar">
+            {counts.safe > 0 && (
+              <div style={{ width: `${(counts.safe / counts.all) * 100}%`, background: 'var(--green)' }} />
+            )}
+            {counts.caution > 0 && (
+              <div style={{ width: `${(counts.caution / counts.all) * 100}%`, background: 'var(--amber)' }} />
+            )}
+            {counts.danger > 0 && (
+              <div style={{ width: `${(counts.danger / counts.all) * 100}%`, background: 'var(--red)' }} />
+            )}
+            {counts.testing > 0 && (
+              <div style={{ width: `${(counts.testing / counts.all) * 100}%`, background: 'var(--text-muted)', opacity: 0.35 }} />
+            )}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--text-muted)' }}>
+            <span>🟢 {counts.safe} безоп.</span>
+            <span>🟡 {counts.caution} остор.</span>
+            <span>🔴 {counts.danger} аллерг.</span>
+            <span>⚪ {counts.testing} тест</span>
+          </div>
+        </div>
+      )}
+
       <div className="card" style={{ padding: 12 }}>
         <div className="text-input-row">
           <Search size={18} color="var(--text-muted)" />

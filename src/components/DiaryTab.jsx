@@ -111,8 +111,33 @@ export default function DiaryTab({
     ...reactions.map((r) => ({ kind: 'reaction', ...r })),
   ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
+  const todayKey = new Date().toDateString();
+  const todayMealsCount = meals.filter((m) => new Date(m.timestamp).toDateString() === todayKey).length;
+  const recentReactionsCount = reactions.filter(
+    (r) => Date.now() - new Date(r.timestamp).getTime() <= 48 * 3600 * 1000
+  ).length;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+      {/* Compact Today Summary Strip */}
+      <div className="stats-strip">
+        <div className="stat-pill">
+          <span className="stat-value" style={{ color: 'var(--sage)' }}>{todayMealsCount}</span>
+          <span className="stat-label">Сегодня еды</span>
+        </div>
+        <div className="stat-pill">
+          <span className="stat-value" style={{ color: recentReactionsCount > 0 ? 'var(--coral)' : 'var(--green)' }}>
+            {recentReactionsCount}
+          </span>
+          <span className="stat-label">Реакций (48ч)</span>
+        </div>
+        <div className="stat-pill">
+          <span className="stat-value" style={{ color: pendingClarifications.length > 0 ? 'var(--amber)' : 'var(--text)' }}>
+            {pendingClarifications.length}
+          </span>
+          <span className="stat-label">Уточнений</span>
+        </div>
+      </div>
       {pendingClarifications.length > 0 && (
         <div className="clarification-banner" onClick={onOpenClarifications}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

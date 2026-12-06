@@ -266,10 +266,51 @@ button, input, textarea, select {
 }
 
 .main-content {
-  padding: 14px 14px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
+}
+
+.stats-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-pill {
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass);
+  border-radius: 18px;
+  padding: 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-value {
+  font-family: 'Nunito', 'Inter', sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.traffic-bar {
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  background: var(--glass-muted);
+  border: 1px solid var(--glass-border-subtle);
 }
 
 .card {
@@ -280,6 +321,7 @@ button, input, textarea, select {
   border: 1px solid var(--glass-border);
   padding: 16px;
   box-shadow: var(--shadow-glass);
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
 }
 
 .hero-actions {
