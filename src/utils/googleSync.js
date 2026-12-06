@@ -8,7 +8,7 @@ const GOOGLE_TOKEN_KEY = 'mamazabota_google_token';
 const ANDROID_CLIENT_ID_KEY = 'mamazabota_android_google_client_id';
 
 const DEFAULT_WEB_CLIENT_ID = '600561694810-2rmm5djdb1tj402o3me9oagdg7hii4m7.apps.googleusercontent.com';
-const DEFAULT_ANDROID_CLIENT_ID = '';
+const DEFAULT_ANDROID_CLIENT_ID = '600561694810-f7qsqr4nr8o4up2953ma59i821llgt0f.apps.googleusercontent.com';
 const ANDROID_REDIRECT_URI = 'com.mamazabota.app:/oauth2redirect';
 
 const SCOPES = 'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/drive.appdata';
