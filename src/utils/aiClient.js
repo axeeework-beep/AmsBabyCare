@@ -175,10 +175,104 @@ async function callGeminiRest({ apiKey, parts, responseSchema }) {
   throw lastError || new Error('Не удалось связаться с Gemini API.');
 }
 
+const COMPOUND_DISHES = [
+  {
+    match: /сырник/i,
+    items: [
+      { name: 'Творог (коровье молоко)', normalizedName: 'коровье молоко', category: 'молочное', commonAllergen: true },
+      { name: 'Яйцо куриное', normalizedName: 'яйцо куриное', category: 'яйца', commonAllergen: true },
+      { name: 'Пшеничная мука (глютен)', normalizedName: 'глютен', category: 'выпечка', commonAllergen: true },
+    ],
+  },
+  {
+    match: /омлет/i,
+    items: [
+      { name: 'Яйцо куриное', normalizedName: 'яйцо куриное', category: 'яйца', commonAllergen: true },
+      { name: 'Молоко', normalizedName: 'коровье молоко', category: 'молочное', commonAllergen: true },
+    ],
+  },
+  {
+    match: /блин|оладь/i,
+    items: [
+      { name: 'Пшеничная мука (глютен)', normalizedName: 'глютен', category: 'выпечка', commonAllergen: true },
+      { name: 'Яйцо куриное', normalizedName: 'яйцо куриное', category: 'яйца', commonAllergen: true },
+      { name: 'Молоко', normalizedName: 'коровье молоко', category: 'молочное', commonAllergen: true },
+    ],
+  },
+  {
+    match: /вареник/i,
+    items: [
+      { name: 'Тесто (пшеница/глютен)', normalizedName: 'глютен', category: 'выпечка', commonAllergen: true },
+    ],
+  },
+  {
+    match: /пельмен/i,
+    items: [
+      { name: 'Тесто (пшеница/глютен)', normalizedName: 'глютен', category: 'выпечка', commonAllergen: true },
+      { name: 'Мясной фарш', normalizedName: 'мясо', category: 'мясо', commonAllergen: false },
+    ],
+  },
+  {
+    match: /плов/i,
+    items: [
+      { name: 'Рис', normalizedName: 'рис', category: 'крупы', commonAllergen: false },
+      { name: 'Морковь', normalizedName: 'морковь', category: 'овощи', commonAllergen: false },
+      { name: 'Лук', normalizedName: 'лук', category: 'овощи', commonAllergen: false },
+    ],
+  },
+  {
+    match: /борщ/i,
+    items: [
+      { name: 'Свёкла', normalizedName: 'свёкла', category: 'овощи', commonAllergen: false },
+      { name: 'Капуста', normalizedName: 'капуста', category: 'овощи', commonAllergen: false },
+      { name: 'Картофель', normalizedName: 'картофель', category: 'овощи', commonAllergen: false },
+      { name: 'Томат', normalizedName: 'томат', category: 'овощи', commonAllergen: true },
+    ],
+  },
+];
+
+const CATEGORY_MAP = [
+  { cat: 'крупы', re: /греч|рис|овсян|пшен|перлов|кукуруз|манк|булгур|киноа|каш/i },
+  { cat: 'молочное', re: /молок|творог|сыр|сметан|йогурт|кефир|ряженк|сливк|масло сливоч/i },
+  { cat: 'яйца', re: /яйц|яичн|желток|белок/i },
+  { cat: 'мясо', re: /куриц|курин|индейк|говядин|свинин|телятин|кролик|фарш|котлет|мяс/i },
+  { cat: 'рыба', re: /рыб|лосос|семг|форел|треск|минтай|хек|тунец|кревет|кальмар/i },
+  { cat: 'овощи', re: /картоф|морков|кабач|броккол|цветн|огур|помид|томат|перец|тыкв|свекл|капуст|лук|чеснок|салат/i },
+  { cat: 'фрукты', re: /яблок|груш|банан|персик|абрикос|слив|апельсин|мандарин|лимон|киви|виноград/i },
+  { cat: 'ягоды', re: /клубник|малин|черник|голубик|вишн|черешн|смородин|клюкв|брусник/i },
+  { cat: 'орехи', re: /орех|миндал|фундук|арахис|кешью|фисташ|семеч/i },
+  { cat: 'выпечка', re: /хлеб|батон|булк|печень|пирог|торт|макарон|спагет|лапш|тест/i },
+  { cat: 'сладости', re: /шоколад|какао|конфет|мед|мёд|варень|зефир|пастил|сахар/i },
+  { cat: 'напитки', re: /чай|кофе|компот|морс|сок|вода|какао|кисель/i },
+];
+
+function detectCategory(text) {
+  for (const entry of CATEGORY_MAP) {
+    if (entry.re.test(text)) return entry.cat;
+  }
+  return 'другое';
+}
+
 function fallbackAnalyzeMeal({ text, hasImage }) {
   const cleaned = (text || '').trim();
   const uncertainItems = [];
   const ingredients = [];
+  const seen = new Set();
+
+  const pushIng = (ing) => {
+    const key = ing.normalizedName.toLowerCase().trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    ingredients.push({
+      id: makeId('ing'),
+      name: ing.name,
+      normalizedName: key,
+      confidence: 'high',
+      category: ing.category || detectCategory(key),
+      commonAllergen: ing.commonAllergen ?? isCommonAllergen(key),
+      confirmed: true,
+    });
+  };
 
   if (hasImage && !cleaned) {
     return {
@@ -187,7 +281,7 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
       uncertainItems: [
         {
           id: makeId('unc'),
-          question: 'Для распознавания фото подключите Gemini API ключ в Настройках — или надиктуйте сейчас, что на тарелке.',
+          question: 'Не удалось разобрать фото. Надиктуйте или напишите, что на тарелке.',
           guessedName: 'Неизвестное блюдо',
           options: ['Гречка с индейкой', 'Каша на молоке', 'Овощной салат'],
           resolved: false,
@@ -199,8 +293,8 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
   }
 
   const rawParts = cleaned
-    .replace(/^(я )?(сегодня )?(утром |в обед |вечером |на завтрак |на ужин )?(съела|ела|поела|выпила|пила)\s+/i, '')
-    .split(/,|;|\s+и\s+|\s+с\s+|\s+со\s+|\s+на\s+/i)
+    .replace(/^(я )?(сегодня )?(утром |в обед |вечером |на завтрак |на ужин |на перекус )?(съела|ела|поела|выпила|пила|кушала|покушала)\s+/i, '')
+    .split(/,|;|\s+и\s+|\s+с\s+|\s+со\s+|\s+на\s+|\s+в\s+/i)
     .map((s) => s.trim())
     .filter((s) => s.length >= 2);
 
@@ -208,17 +302,27 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
 
   for (const part of rawParts) {
     const lower = part.toLowerCase();
-    if (['воде', 'пару', 'гриле', 'духовке', 'завтрак', 'обед', 'ужин', 'перекус'].includes(lower)) {
+    if (['воде', 'пару', 'гриле', 'духовке', 'завтрак', 'обед', 'ужин', 'перекус', 'сливочном', 'растительном'].includes(lower)) {
       continue;
     }
 
+    // Check compound dishes first
+    let matchedCompound = false;
+    for (const dish of COMPOUND_DISHES) {
+      if (dish.match.test(lower)) {
+        dish.items.forEach(pushIng);
+        matchedCompound = true;
+      }
+    }
+    if (matchedCompound) continue;
+
     let normalized = lower;
     let name = part.charAt(0).toUpperCase() + part.slice(1);
-    let category = 'другое';
+    let category = detectCategory(lower);
 
     if (lower.includes('молок') && !lower.includes('коров') && !lower.includes('овсян') && !lower.includes('кокос') && !lower.includes('миндал')) {
       normalized = 'коровье молоко';
-      name = 'Молоко';
+      name = 'Коровье молоко';
       category = 'молочное';
       uncertainItems.push({
         id: makeId('unc'),
@@ -262,15 +366,7 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
       }
     }
 
-    ingredients.push({
-      id: makeId('ing'),
-      name,
-      normalizedName: normalized,
-      confidence: 'high',
-      category,
-      commonAllergen: isCommonAllergen(normalized),
-      confirmed: true,
-    });
+    pushIng({ name, normalizedName: normalized, category });
   }
 
   return {
@@ -282,9 +378,14 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
 }
 
 export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType = 'image/jpeg' }) {
+  // Pure voice/text meals are parsed 100% locally at 0 token cost!
+  if (!imageBase64) {
+    return fallbackAnalyzeMeal({ text, hasImage: false });
+  }
+
   const apiKey = getClientGeminiKey();
   if (!apiKey && !DEFAULT_PROXY_URL) {
-    return fallbackAnalyzeMeal({ text, hasImage: Boolean(imageBase64) });
+    return fallbackAnalyzeMeal({ text, hasImage: true });
   }
 
   const systemPrompt = `Ты — точный ассистент по питанию для кормящей мамы.
@@ -344,7 +445,7 @@ export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType 
   };
 }
 
-export async function parseClarificationClient({ question, answer }) {
+export async function parseClarificationClient({ answer }) {
   const lower = answer.toLowerCase();
   if (
     lower.includes('ничего') ||
@@ -355,35 +456,8 @@ export async function parseClarificationClient({ question, answer }) {
     return [];
   }
 
-  const apiKey = getClientGeminiKey();
-  if (!apiKey && !DEFAULT_PROXY_URL) {
-    return fallbackAnalyzeMeal({ text: answer, hasImage: false }).ingredients;
-  }
-
-  const rawText = await callGeminiRest({
-    apiKey,
-    parts: [
-      {
-        text: `Вопрос был: "${question}". Мама ответила: "${answer}". Извлеки точные пищевые ингредиенты (если "на воде" или "без заправки", верни пустой массив).`,
-      },
-    ],
-    responseSchema: {
-      type: 'OBJECT',
-      properties: { ingredients: MEAL_ANALYSIS_SCHEMA.properties.ingredients },
-      required: ['ingredients'],
-    },
-  });
-
-  const parsed = JSON.parse(rawText);
-  return (parsed.ingredients || []).map((ing) => ({
-    id: makeId('ing'),
-    name: ing.name,
-    normalizedName: (ing.normalizedName || ing.name).toLowerCase().trim(),
-    confidence: 'high',
-    category: ing.category || 'другое',
-    commonAllergen: Boolean(ing.commonAllergen),
-    confirmed: true,
-  }));
+  // Parse clarification text 100% locally at 0 Gemini token cost
+  return fallbackAnalyzeMeal({ text: answer, hasImage: false }).ingredients;
 }
 
 export async function generateAiRecommendationsClient({ products, reactions, recentMeals }) {
