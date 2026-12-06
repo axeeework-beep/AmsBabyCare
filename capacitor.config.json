@@ -1,0 +1,6 @@
+{
+  "appId": "com.mamazabota.app",
+  "appName": "AmsBabyCare",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

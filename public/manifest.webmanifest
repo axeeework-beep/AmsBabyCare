@@ -1,0 +1,18 @@
+{
+  "name": "AmsBabyCare — учёт питания при ГВ",
+  "short_name": "AmsBabyCare",
+  "description": "Умный дневник питания кормящей мамы с голосовым вводом, распознаванием фото и анализом аллергенов",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#EEF3F1",
+  "theme_color": "#2A6F5E",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

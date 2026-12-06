@@ -1,0 +1,386 @@
+import { getClientGeminiKey } from './storage.js';
+
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-3.8-flash';
+const GEMINI_REST_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+const MEAL_ANALYSIS_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    dishName: { type: 'STRING' },
+    ingredients: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          name: { type: 'STRING' },
+          normalizedName: { type: 'STRING' },
+          confidence: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+          category: { type: 'STRING' },
+          commonAllergen: { type: 'BOOLEAN' },
+        },
+        required: ['name', 'normalizedName', 'confidence', 'category', 'commonAllergen'],
+      },
+    },
+    uncertainItems: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          question: { type: 'STRING' },
+          guessedName: { type: 'STRING' },
+          options: { type: 'ARRAY', items: { type: 'STRING' } },
+        },
+        required: ['question', 'guessedName', 'options'],
+      },
+    },
+  },
+  required: ['dishName', 'ingredients', 'uncertainItems'],
+};
+
+const COMMON_ALLERGEN_KEYWORDS = [
+  'молоко', 'сливки', 'творог', 'сыр', 'йогурт', 'кефир', 'сметана', 'масло сливочное',
+  'яйц', 'омлет', 'глютен', 'пшениц', 'хлеб', 'макарон', 'овсян', 'манк',
+  'орех', 'арахис', 'миндаль', 'фундук', 'грецк', 'кешью',
+  'рыб', 'лосось', 'семг', 'кревет', 'морепродукт',
+  'соя', 'соев', 'клубник', 'малин', 'цитрус', 'апельсин', 'лимон', 'мандарин',
+  'шоколад', 'какао', 'мёд', 'мед', 'помидор', 'томат',
+];
+
+function isCommonAllergen(text) {
+  const lower = text.toLowerCase();
+  return COMMON_ALLERGEN_KEYWORDS.some((kw) => lower.includes(kw));
+}
+
+function makeId(prefix = 'id') {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+async function callGeminiOnce({ apiKey, model, parts, responseSchema }) {
+  const body = {
+    contents: [{ role: 'user', parts }],
+  };
+  if (responseSchema) {
+    body.generationConfig = {
+      responseMimeType: 'application/json',
+      responseSchema,
+      maxOutputTokens: 700,
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 18000);
+
+  try {
+    const res = await fetch(
+      `${GEMINI_REST_BASE}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      }
+    );
+
+    const data = await res.json();
+    if (!res.ok) {
+      const err = new Error(data?.error?.message || `Gemini API error (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+
+    return (
+      data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || '')
+        .join('') || ''
+    );
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const timeoutErr = new Error('Превышено время ожидания ответа Gemini (18 сек). Попробуйте ещё раз.');
+      timeoutErr.status = 504;
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callGeminiRest({ apiKey, parts, responseSchema }) {
+  const attempts = [PRIMARY_MODEL, PRIMARY_MODEL, FALLBACK_MODEL];
+  let lastError = null;
+
+  for (let i = 0; i < attempts.length; i += 1) {
+    try {
+      return await callGeminiOnce({
+        apiKey,
+        model: attempts[i],
+        parts,
+        responseSchema,
+      });
+    } catch (err) {
+      lastError = err;
+      const msg = (err?.message || '').toLowerCase();
+      const isTransient =
+        err?.status === 429 ||
+        err?.status === 503 ||
+        msg.includes('high demand') ||
+        msg.includes('overloaded') ||
+        msg.includes('unavailable') ||
+        msg.includes('quota');
+
+      if (!isTransient || i === attempts.length - 1) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 900));
+    }
+  }
+
+  const rawMsg = (lastError?.message || '').toLowerCase();
+  if (rawMsg.includes('high demand') || rawMsg.includes('overloaded') || lastError?.status === 503) {
+    throw new Error('Серверы Gemini сейчас перегружены. Попробуйте ещё раз через несколько секунд.');
+  }
+  if (lastError?.status === 429 || rawMsg.includes('quota')) {
+    throw new Error('Превышен лимит запросов к Gemini API. Подождите минуту и повторите.');
+  }
+  throw lastError || new Error('Не удалось связаться с Gemini API.');
+}
+
+function fallbackAnalyzeMeal({ text, hasImage }) {
+  const cleaned = (text || '').trim();
+  const uncertainItems = [];
+  const ingredients = [];
+
+  if (hasImage && !cleaned) {
+    return {
+      dishName: 'Блюдо по фото (требует уточнения)',
+      ingredients: [],
+      uncertainItems: [
+        {
+          id: makeId('unc'),
+          question: 'Для распознавания фото подключите Gemini API ключ в Настройках — или надиктуйте сейчас, что на тарелке.',
+          guessedName: 'Неизвестное блюдо',
+          options: ['Гречка с индейкой', 'Каша на молоке', 'Овощной салат'],
+          resolved: false,
+          answer: null,
+        },
+      ],
+      usedGemini: false,
+    };
+  }
+
+  const rawParts = cleaned
+    .replace(/^(я )?(сегодня )?(утром |в обед |вечером |на завтрак |на ужин )?(съела|ела|поела|выпила|пила)\s+/i, '')
+    .split(/,|;|\s+и\s+|\s+с\s+|\s+со\s+|\s+на\s+/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2);
+
+  const lowerFull = cleaned.toLowerCase();
+
+  for (const part of rawParts) {
+    const lower = part.toLowerCase();
+    if (['воде', 'пару', 'гриле', 'духовке', 'завтрак', 'обед', 'ужин', 'перекус'].includes(lower)) {
+      continue;
+    }
+
+    let normalized = lower;
+    let name = part.charAt(0).toUpperCase() + part.slice(1);
+    let category = 'другое';
+
+    if (lower.includes('молок') && !lower.includes('коров') && !lower.includes('овсян') && !lower.includes('кокос') && !lower.includes('миндал')) {
+      normalized = 'коровье молоко';
+      name = 'Молоко';
+      category = 'молочное';
+      uncertainItems.push({
+        id: makeId('unc'),
+        question: 'Уточните, пожалуйста: это было обычное коровье молоко или растительное (овсяное/кокосовое)?',
+        guessedName: 'Молоко',
+        options: ['Коровье молоко', 'Овсяное молоко', 'Кокосовое молоко', 'На воде'],
+        resolved: false,
+        answer: null,
+      });
+    } else if (lower.includes('каш') && !lowerFull.includes('воде') && !lowerFull.includes('молок')) {
+      category = 'крупы';
+      uncertainItems.push({
+        id: makeId('unc'),
+        question: `На чём была сварена «${part}» (вода, коровье молоко, масло)?`,
+        guessedName: part,
+        options: ['На воде', 'На коровьем молоке', 'На растительном молоке', 'Со сливочным маслом'],
+        resolved: false,
+        answer: null,
+      });
+    } else if (lower.includes('салат')) {
+      category = 'овощи';
+      uncertainItems.push({
+        id: makeId('unc'),
+        question: 'Чем был заправлен салат и какие в нём основные ингредиенты?',
+        guessedName: 'Салат',
+        options: ['Оливковое масло', 'Сметана', 'Майонез', 'Без заправки'],
+        resolved: false,
+        answer: null,
+      });
+    } else if (lower.includes('кофе') || lower.includes('чай')) {
+      category = 'напитки';
+      if (!lowerFull.includes('без молока') && !lowerFull.includes('черн')) {
+        uncertainItems.push({
+          id: makeId('unc'),
+          question: `Вы пили ${lower.includes('кофе') ? 'кофе' : 'чай'} с молоком/сливками или чистый?`,
+          guessedName: name,
+          options: ['Без молока', 'С коровьим молоком', 'На растительном молоке'],
+          resolved: false,
+          answer: null,
+        });
+      }
+    }
+
+    ingredients.push({
+      id: makeId('ing'),
+      name,
+      normalizedName: normalized,
+      confidence: 'high',
+      category,
+      commonAllergen: isCommonAllergen(normalized),
+      confirmed: true,
+    });
+  }
+
+  return {
+    dishName: cleaned.length > 48 ? `${cleaned.slice(0, 45)}...` : cleaned || 'Приём пищи',
+    ingredients,
+    uncertainItems,
+    usedGemini: false,
+  };
+}
+
+export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType = 'image/jpeg' }) {
+  const apiKey = getClientGeminiKey();
+  if (!apiKey) {
+    return fallbackAnalyzeMeal({ text, hasImage: Boolean(imageBase64) });
+  }
+
+  const systemPrompt = `Ты — точный ассистент по питанию для кормящей мамы, помогающий выявить пищевые аллергены у грудного ребёнка.
+Твоя главная задача — МАКСИМАЛЬНАЯ ТОЧНОСТЬ определения всех ингредиентов.
+1. Разбей блюдо (из текста и/или фото) на базовые ингредиенты на русском языке.
+2. Если есть скрытые или неясные ингредиенты (молоко/вода в каше, заправка салата, соус, начинка) — НЕ угадывай вслепую, добавь вопрос в uncertainItems с 2-4 вариантами ответа.`;
+
+  const parts = [{ text: systemPrompt }];
+  if (text.trim()) {
+    parts.push({ text: `Описание от мамы: "${text.trim()}"` });
+  } else {
+    parts.push({ text: 'Мама прислала только фотографию еды без текста. Внимательно рассмотри все ингредиенты на фото.' });
+  }
+
+  if (imageBase64) {
+    const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
+    parts.push({
+      inlineData: {
+        mimeType: mimeType || 'image/jpeg',
+        data: cleanBase64,
+      },
+    });
+  }
+
+  const rawText = await callGeminiRest({
+    apiKey,
+    parts,
+    responseSchema: MEAL_ANALYSIS_SCHEMA,
+  });
+
+  const parsed = JSON.parse(rawText);
+  return {
+    dishName: parsed.dishName || 'Приём пищи',
+    ingredients: (parsed.ingredients || []).map((ing) => ({
+      id: makeId('ing'),
+      name: ing.name,
+      normalizedName: (ing.normalizedName || ing.name).toLowerCase().trim(),
+      confidence: ing.confidence || 'high',
+      category: ing.category || 'другое',
+      commonAllergen: Boolean(ing.commonAllergen),
+      confirmed: ing.confidence === 'high',
+    })),
+    uncertainItems: (parsed.uncertainItems || []).map((u) => ({
+      id: makeId('unc'),
+      question: u.question,
+      guessedName: u.guessedName || '',
+      options: Array.isArray(u.options) ? u.options : [],
+      resolved: false,
+      answer: null,
+    })),
+    usedGemini: true,
+  };
+}
+
+export async function parseClarificationClient({ question, answer }) {
+  const lower = answer.toLowerCase();
+  if (
+    lower.includes('ничего') ||
+    (lower.includes('без ') && !lower.includes('безмолоч')) ||
+    (lower.includes('на воде') && !lower.includes('масл')) ||
+    lower === 'нет'
+  ) {
+    return [];
+  }
+
+  const apiKey = getClientGeminiKey();
+  if (!apiKey) {
+    return fallbackAnalyzeMeal({ text: answer, hasImage: false }).ingredients;
+  }
+
+  const rawText = await callGeminiRest({
+    apiKey,
+    parts: [
+      {
+        text: `Вопрос был: "${question}". Мама ответила: "${answer}". Извлеки точные пищевые ингредиенты (если "на воде" или "без заправки", верни пустой массив).`,
+      },
+    ],
+    responseSchema: {
+      type: 'OBJECT',
+      properties: { ingredients: MEAL_ANALYSIS_SCHEMA.properties.ingredients },
+      required: ['ingredients'],
+    },
+  });
+
+  const parsed = JSON.parse(rawText);
+  return (parsed.ingredients || []).map((ing) => ({
+    id: makeId('ing'),
+    name: ing.name,
+    normalizedName: (ing.normalizedName || ing.name).toLowerCase().trim(),
+    confidence: 'high',
+    category: ing.category || 'другое',
+    commonAllergen: Boolean(ing.commonAllergen),
+    confirmed: true,
+  }));
+}
+
+export async function generateAiRecommendationsClient({ products, reactions, recentMeals }) {
+  const apiKey = getClientGeminiKey();
+  if (!apiKey) return null;
+
+  const summaryPayload = {
+    products: products.slice(0, 30).map((p) => ({
+      name: p.name,
+      status: p.status,
+      totalExposures: p.totalExposures,
+      reactionExposures: p.reactionExposures,
+      cleanExposures: p.cleanExposures,
+    })),
+    recentReactions: reactions.slice(0, 10),
+    recentMealsCount: recentMeals.length,
+  };
+
+  return await callGeminiRest({
+    apiKey,
+    parts: [
+      {
+        text: `Ты — заботливый, доказательный консультант по питанию кормящей мамы. Проанализируй статистику продуктов и реакций малыша:
+${JSON.stringify(summaryPayload, null, 2)}
+
+Дай чёткие, структурированные рекомендации на русском языке:
+1. Какие продукты временно исключить.
+2. Какие продукты безопасны.
+3. Практический совет на 2-3 дня.
+Мягко напомни о консультации педиатра при выраженных симптомах.`,
+      },
+    ],
+  });
+}
