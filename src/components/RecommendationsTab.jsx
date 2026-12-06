@@ -25,23 +25,23 @@ export default function RecommendationsTab({ summary, geminiConfigured, onReques
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="card" style={{ background: 'linear-gradient(135deg, #E6F2EE 0%, #FFFFFF 100%)' }}>
+      <div className="card summary-card">
         <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 6 }}>Сводка по рациону</div>
         <div style={{ fontSize: 13.5, color: 'var(--text)' }}>{summary?.overview}</div>
       </div>
 
       {/* Avoid Now */}
       <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: '#D64545' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: 'var(--red)' }}>
           <XOctagon size={19} />
           <h3 style={{ fontSize: 15.5, fontWeight: 800 }}>Временно исключить</h3>
         </div>
         {summary?.avoidNow?.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {summary.avoidNow.map((item) => (
-              <div key={item.name} style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--red-light)' }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: '#A72929' }}>{item.name}</div>
-                <div style={{ fontSize: 12.5, color: '#7D2424', marginTop: 2 }}>{item.reason}</div>
+              <div key={item.name} className="alert-box-danger">
+                <div className="alert-title">{item.name}</div>
+                <div className="alert-desc">{item.reason}</div>
               </div>
             ))}
           </div>
@@ -54,16 +54,16 @@ export default function RecommendationsTab({ summary, geminiConfigured, onReques
 
       {/* Be Careful */}
       <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: '#D99226' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: 'var(--amber)' }}>
           <AlertTriangle size={19} />
           <h3 style={{ fontSize: 15.5, fontWeight: 800 }}>Быть осторожнее</h3>
         </div>
         {summary?.beCareful?.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {summary.beCareful.map((item) => (
-              <div key={item.name} style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--amber-light)' }}>
-                <div style={{ fontWeight: 700, fontSize: 14, color: '#9A6008' }}>{item.name}</div>
-                <div style={{ fontSize: 12.5, color: '#7A4D08', marginTop: 2 }}>{item.reason}</div>
+              <div key={item.name} className="alert-box-caution">
+                <div className="alert-title">{item.name}</div>
+                <div className="alert-desc">{item.reason}</div>
               </div>
             ))}
           </div>
@@ -76,7 +76,7 @@ export default function RecommendationsTab({ summary, geminiConfigured, onReques
 
       {/* Safe to Eat */}
       <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: '#2E8B57' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, color: 'var(--green)' }}>
           <ShieldCheck size={19} />
           <h3 style={{ fontSize: 15.5, fontWeight: 800 }}>Можно смело употреблять</h3>
         </div>

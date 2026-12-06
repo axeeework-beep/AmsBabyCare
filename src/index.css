@@ -313,6 +313,66 @@ button, input, textarea, select {
   border: 1px solid var(--glass-border-subtle);
 }
 
+.summary-card {
+  background: linear-gradient(135deg, rgba(230, 242, 238, 0.85) 0%, rgba(255, 255, 255, 0.78) 100%);
+}
+
+[data-theme="dark"] .summary-card {
+  background: linear-gradient(135deg, rgba(42, 111, 94, 0.34) 0%, rgba(24, 36, 32, 0.75) 100%);
+}
+
+.alert-box-danger {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--red-light);
+}
+
+.alert-box-danger .alert-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: #A72929;
+}
+
+.alert-box-danger .alert-desc {
+  font-size: 12.5px;
+  color: #7D2424;
+  margin-top: 2px;
+}
+
+.alert-box-caution {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--amber-light);
+}
+
+.alert-box-caution .alert-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: #9A6008;
+}
+
+.alert-box-caution .alert-desc {
+  font-size: 12.5px;
+  color: #7A4D08;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .alert-box-danger .alert-title {
+  color: #FFA8A8;
+}
+
+[data-theme="dark"] .alert-box-danger .alert-desc {
+  color: #F4C7C7;
+}
+
+[data-theme="dark"] .alert-box-caution .alert-title {
+  color: #FFD27D;
+}
+
+[data-theme="dark"] .alert-box-caution .alert-desc {
+  color: #F2DFB6;
+}
+
 .card {
   background: var(--glass);
   backdrop-filter: blur(22px) saturate(175%);

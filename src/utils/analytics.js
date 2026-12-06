@@ -22,9 +22,11 @@ export function computeProductStats(meals, reactions, windowHours = 48) {
       seenInThisMeal.add(key);
 
       if (!productMap.has(key)) {
+        const rawName = (ing.name || key).trim();
+        const displayName = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : key;
         productMap.set(key, {
           key,
-          name: ing.name || key,
+          name: displayName,
           category: ing.category || 'другое',
           commonAllergen: Boolean(ing.commonAllergen),
           totalExposures: 0,
