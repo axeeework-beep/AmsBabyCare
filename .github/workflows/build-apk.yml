@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -30,5 +33,15 @@ jobs:
           keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
       - uses: actions/upload-artifact@v4
         with:
-          name: MamaZabota-debug-apk
+          name: AmsBabyCare-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Update AmsBabyCare.apk in repo root
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk AmsBabyCare.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add AmsBabyCare.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "Update AmsBabyCare.apk [skip ci]"
+            git push
+          fi
