@@ -5,6 +5,7 @@ import {
   requestNotificationPermission,
   sendLocalNotification,
 } from '../utils/notifications.js';
+import { isNativeApp, getSavedGoogleClientId } from '../utils/googleSync.js';
 
 export default function SettingsTab({
   settings,
@@ -22,6 +23,7 @@ export default function SettingsTab({
   const [apiKey, setApiKey] = useState('');
   const [babyName, setBabyName] = useState(settings?.babyName || 'Малыш');
   const [windowHours, setWindowHours] = useState(settings?.reactionWindowHours || 48);
+  const [androidClientId, setAndroidClientId] = useState(() => (isNativeApp() ? getSavedGoogleClientId() : ''));
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -45,7 +47,7 @@ export default function SettingsTab({
     setAuthError('');
     setAuthBusy(true);
     try {
-      await onGoogleSignIn();
+      await onGoogleSignIn(isNativeApp() ? androidClientId : undefined);
     } catch (err) {
       setAuthError(err.message || 'Не удалось войти через Google.');
     } finally {
@@ -135,6 +137,14 @@ export default function SettingsTab({
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
               Войдите через Google (Gmail), чтобы сохранять почту, настройки, Gemini-ключ и весь дневник в вашем Google Drive для синхронизации между сайтом и телефоном.
             </div>
+            {isNativeApp() && !getSavedGoogleClientId() && (
+              <input
+                className="input-field"
+                value={androidClientId}
+                onChange={(e) => setAndroidClientId(e.target.value)}
+                placeholder="Android OAuth Client ID (...apps.googleusercontent.com)"
+              />
+            )}
             <button
               type="button"
               className="btn btn-primary"
