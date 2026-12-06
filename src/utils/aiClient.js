@@ -64,7 +64,7 @@ async function callGeminiOnce({ apiKey, model, parts, responseSchema }) {
     body.generationConfig = {
       responseMimeType: 'application/json',
       responseSchema,
-      maxOutputTokens: 700,
+      maxOutputTokens: 2048,
     };
   }
 
@@ -258,10 +258,9 @@ export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType 
     return fallbackAnalyzeMeal({ text, hasImage: Boolean(imageBase64) });
   }
 
-  const systemPrompt = `Ты — точный ассистент по питанию для кормящей мамы, помогающий выявить пищевые аллергены у грудного ребёнка.
-Твоя главная задача — МАКСИМАЛЬНАЯ ТОЧНОСТЬ определения всех ингредиентов.
-1. Разбей блюдо (из текста и/или фото) на базовые ингредиенты на русском языке.
-2. Если есть скрытые или неясные ингредиенты (молоко/вода в каше, заправка салата, соус, начинка) — НЕ угадывай вслепую, добавь вопрос в uncertainItems с 2-4 вариантами ответа.`;
+  const systemPrompt = `Ты — точный ассистент по питанию для кормящей мамы.
+1. Разбей блюдо (из текста и/или фото) на основные базовые ингредиенты на русском языке (кратко, до 12 главных позиций).
+2. Если есть скрытые или неясные ингредиенты (молоко/вода в каше, заправка салата, соус, начинка) — НЕ угадывай, добавь короткий вопрос в uncertainItems с 2-3 вариантами ответа.`;
 
   const parts = [{ text: systemPrompt }];
   if (text.trim()) {
@@ -286,7 +285,13 @@ export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType 
     responseSchema: MEAL_ANALYSIS_SCHEMA,
   });
 
-  const parsed = JSON.parse(rawText);
+  const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(cleanJson);
+  } catch {
+    throw new Error('Ответ ИИ получился слишком длинным и оборвался. Попробуйте сфотографировать ближе или добавить короткое описание.');
+  }
   return {
     dishName: parsed.dishName || 'Приём пищи',
     ingredients: (parsed.ingredients || []).map((ing) => ({
