@@ -198,21 +198,23 @@ export default function SettingsTab({
 
         <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
           Статус:{' '}
-          <strong style={{ color: settings?.geminiConfigured ? 'var(--green)' : 'var(--amber)' }}>
-            {settings?.geminiConfigured ? 'Подключён (Gemini 3.5 Flash-Lite)' : 'Не подключён (локальный режим)'}
+          <strong style={{ color: 'var(--green)' }}>
+            {settings?.hasCustomGeminiKey
+              ? 'Подключён (ваш личный ключ)'
+              : 'Подключён автоматически (Gemini 3.5 Flash-Lite)'}
           </strong>
         </div>
 
         <div>
           <label style={{ fontSize: 12.5, fontWeight: 600, display: 'block', marginBottom: 5 }}>
-            Gemini API Key (Google AI Studio)
+            Свой Gemini API Key (необязательно)
           </label>
           <input
             type="password"
             className="input-field"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder={settings?.geminiConfigured ? '•••••••• (уже сохранён)' : 'Вставьте ключ AIza...'}
+            placeholder={settings?.hasCustomGeminiKey ? '•••••••• (используется ваш ключ)' : 'Работает автоматически (можно указать свой)'}
           />
         </div>
 
@@ -252,7 +254,7 @@ export default function SettingsTab({
             <Check size={17} />
             Сохранить настройки
           </button>
-          {settings?.geminiConfigured && (
+          {settings?.hasCustomGeminiKey && (
             <button
               type="button"
               className="btn"

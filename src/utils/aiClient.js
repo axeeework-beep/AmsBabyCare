@@ -3,7 +3,7 @@ import { getClientGeminiKey } from './storage.js';
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-3.8-flash';
 const GEMINI_REST_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const DEFAULT_PROXY_URL = import.meta.env.VITE_AI_PROXY_URL || '';
+const DEFAULT_PROXY_URL = import.meta.env.VITE_AI_PROXY_URL || 'https://amsbabycare-gemini-proxy.axeee-work.workers.dev';
 
 const MEAL_ANALYSIS_SCHEMA = {
   type: 'OBJECT',

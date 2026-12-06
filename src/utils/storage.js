@@ -63,7 +63,8 @@ export function buildClientState(db = loadLocalDB()) {
     summary,
     settings: {
       ...db.settings,
-      geminiConfigured: Boolean(getClientGeminiKey()),
+      geminiConfigured: true,
+      hasCustomGeminiKey: Boolean(getClientGeminiKey()),
     },
   };
 }
