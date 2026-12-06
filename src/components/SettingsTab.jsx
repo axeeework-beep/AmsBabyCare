@@ -5,7 +5,6 @@ import {
   requestNotificationPermission,
   sendLocalNotification,
 } from '../utils/notifications.js';
-import { getSavedGoogleClientId, saveGoogleClientId } from '../utils/googleSync.js';
 
 export default function SettingsTab({
   settings,
@@ -23,7 +22,6 @@ export default function SettingsTab({
   const [apiKey, setApiKey] = useState('');
   const [babyName, setBabyName] = useState(settings?.babyName || 'Малыш');
   const [windowHours, setWindowHours] = useState(settings?.reactionWindowHours || 48);
-  const [googleClientId, setGoogleClientId] = useState(() => getSavedGoogleClientId());
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
@@ -33,7 +31,6 @@ export default function SettingsTab({
 
   const handleSave = async (e) => {
     e.preventDefault();
-    saveGoogleClientId(googleClientId);
     await onSaveSettings({
       geminiApiKey: apiKey.trim() || undefined,
       babyName,
@@ -48,7 +45,7 @@ export default function SettingsTab({
     setAuthError('');
     setAuthBusy(true);
     try {
-      await onGoogleSignIn(googleClientId);
+      await onGoogleSignIn();
     } catch (err) {
       setAuthError(err.message || 'Не удалось войти через Google.');
     } finally {
@@ -136,14 +133,8 @@ export default function SettingsTab({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-              Войдите через Google, чтобы сохранять почту, настройки, Gemini-ключ и весь дневник в вашем Google Drive (скрытая папка приложения) для синхронизации между сайтом и телефоном.
+              Войдите через Google (Gmail), чтобы сохранять почту, настройки, Gemini-ключ и весь дневник в вашем Google Drive для синхронизации между сайтом и телефоном.
             </div>
-            <input
-              className="input-field"
-              value={googleClientId}
-              onChange={(e) => setGoogleClientId(e.target.value)}
-              placeholder="Google OAuth Client ID (...apps.googleusercontent.com)"
-            />
             <button
               type="button"
               className="btn btn-primary"

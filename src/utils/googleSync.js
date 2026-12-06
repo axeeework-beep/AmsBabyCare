@@ -1,20 +1,16 @@
 const SYNC_FILE_NAME = 'amsbabycare_sync_v1.json';
 const GOOGLE_USER_KEY = 'mamazabota_google_user';
-const GOOGLE_CLIENT_ID_KEY = 'mamazabota_google_client_id';
 const GOOGLE_TOKEN_KEY = 'mamazabota_google_token';
+const DEFAULT_GOOGLE_CLIENT_ID = '600561694810-2rmm5djdb1tj402o3me9oagdg7hii4m7.apps.googleusercontent.com';
 
 const SCOPES = 'https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/drive.appdata';
 
 export function getSavedGoogleClientId() {
-  return localStorage.getItem(GOOGLE_CLIENT_ID_KEY) || import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+  return import.meta.env.VITE_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
 }
 
-export function saveGoogleClientId(clientId) {
-  if (clientId && clientId.trim()) {
-    localStorage.setItem(GOOGLE_CLIENT_ID_KEY, clientId.trim());
-  } else {
-    localStorage.removeItem(GOOGLE_CLIENT_ID_KEY);
-  }
+export function saveGoogleClientId() {
+  // Public Client ID is built-in
 }
 
 export function getSavedGoogleUser() {
