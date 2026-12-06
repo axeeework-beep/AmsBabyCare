@@ -378,14 +378,9 @@ function fallbackAnalyzeMeal({ text, hasImage }) {
 }
 
 export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType = 'image/jpeg' }) {
-  // Pure voice/text meals are parsed 100% locally at 0 token cost!
-  if (!imageBase64) {
-    return fallbackAnalyzeMeal({ text, hasImage: false });
-  }
-
   const apiKey = getClientGeminiKey();
   if (!apiKey && !DEFAULT_PROXY_URL) {
-    return fallbackAnalyzeMeal({ text, hasImage: true });
+    return fallbackAnalyzeMeal({ text, hasImage: Boolean(imageBase64) });
   }
 
   const systemPrompt = `Ты — точный ассистент по питанию для кормящей мамы.
@@ -445,7 +440,7 @@ export async function analyzeMealClient({ text = '', imageBase64 = '', mimeType 
   };
 }
 
-export async function parseClarificationClient({ answer }) {
+export async function parseClarificationClient({ question, answer }) {
   const lower = answer.toLowerCase();
   if (
     lower.includes('ничего') ||
@@ -456,8 +451,36 @@ export async function parseClarificationClient({ answer }) {
     return [];
   }
 
-  // Parse clarification text 100% locally at 0 Gemini token cost
-  return fallbackAnalyzeMeal({ text: answer, hasImage: false }).ingredients;
+  const apiKey = getClientGeminiKey();
+  if (!apiKey && !DEFAULT_PROXY_URL) {
+    return fallbackAnalyzeMeal({ text: answer, hasImage: false }).ingredients;
+  }
+
+  const rawText = await callGeminiRest({
+    apiKey,
+    parts: [
+      {
+        text: `Вопрос был: "${question}". Мама ответила: "${answer}". Извлеки точные пищевые ингредиенты (если "на воде" или "без заправки", верни пустой массив).`,
+      },
+    ],
+    responseSchema: {
+      type: 'OBJECT',
+      properties: { ingredients: MEAL_ANALYSIS_SCHEMA.properties.ingredients },
+      required: ['ingredients'],
+    },
+  });
+
+  const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(cleanJson);
+  return (parsed.ingredients || []).map((ing) => ({
+    id: makeId('ing'),
+    name: ing.name,
+    normalizedName: (ing.normalizedName || ing.name).toLowerCase().trim(),
+    confidence: 'high',
+    category: ing.category || 'другое',
+    commonAllergen: Boolean(ing.commonAllergen),
+    confirmed: true,
+  }));
 }
 
 export async function generateAiRecommendationsClient({ products, reactions, recentMeals }) {
