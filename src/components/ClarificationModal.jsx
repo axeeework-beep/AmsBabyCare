@@ -86,10 +86,10 @@ export default function ClarificationModal({ items, onResolve, onClose }) {
               <div
                 key={item.id}
                 style={{
-                  background: 'var(--bg)',
+                  background: 'var(--glass-muted)',
                   borderRadius: 16,
                   padding: 14,
-                  border: '1px solid var(--border)',
+                  border: '1px solid var(--glass-border)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,

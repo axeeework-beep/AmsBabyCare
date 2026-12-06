@@ -1,5 +1,8 @@
 :root {
   --bg: #EEF3F1;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-muted: rgba(255, 255, 255, 0.42);
+  --border: rgba(255, 255, 255, 0.72);
   --glass: rgba(255, 255, 255, 0.58);
   --glass-strong: rgba(255, 255, 255, 0.76);
   --glass-muted: rgba(255, 255, 255, 0.36);
@@ -35,6 +38,9 @@
 
 [data-theme="dark"] {
   --bg: #0E1714;
+  --surface: rgba(28, 42, 37, 0.78);
+  --surface-muted: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.16);
   --glass: rgba(24, 36, 32, 0.62);
   --glass-strong: rgba(30, 45, 40, 0.78);
   --glass-muted: rgba(255, 255, 255, 0.08);
@@ -371,6 +377,49 @@ button, input, textarea, select {
 
 [data-theme="dark"] .alert-box-caution .alert-desc {
   color: #F2DFB6;
+}
+
+.reaction-card {
+  border-color: rgba(240, 128, 102, 0.55);
+  background: rgba(255, 244, 240, 0.72);
+}
+
+.reaction-meta {
+  color: #9E3B25;
+}
+
+.clarify-title {
+  font-weight: 700;
+  font-size: 14px;
+  color: #9E3B25;
+}
+
+.clarify-sub {
+  font-size: 12px;
+  color: #8C4E3E;
+}
+
+.clarify-btn {
+  background: var(--coral-light);
+  color: #9E3B25;
+  font-size: 12.5px;
+  padding: 8px 12px;
+  justify-content: space-between;
+}
+
+[data-theme="dark"] .reaction-card {
+  border-color: rgba(240, 128, 102, 0.42);
+  background: rgba(68, 28, 22, 0.52);
+}
+
+[data-theme="dark"] .reaction-meta,
+[data-theme="dark"] .clarify-title,
+[data-theme="dark"] .clarify-btn {
+  color: #FFB09E;
+}
+
+[data-theme="dark"] .clarify-sub {
+  color: #F0C7BE;
 }
 
 .card {

@@ -141,18 +141,18 @@ export default function DiaryTab({
       {pendingClarifications.length > 0 && (
         <div className="clarification-banner" onClick={onOpenClarifications}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Sparkles size={22} color="#E06D53" style={{ flexShrink: 0 }} />
+            <Sparkles size={22} color="var(--coral)" style={{ flexShrink: 0 }} />
             <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: '#9E3B25' }}>
+              <div className="clarify-title">
                 Нужно уточнить {pendingClarifications.length}{' '}
                 {pendingClarifications.length === 1 ? 'ингредиент' : 'ингредиента'}
               </div>
-              <div style={{ fontSize: 12, color: '#8C4E3E' }}>
+              <div className="clarify-sub">
                 Нажмите, чтобы ответить или надиктовать голосом
               </div>
             </div>
           </div>
-          <ChevronRight size={20} color="#9E3B25" />
+          <ChevronRight size={20} color="var(--coral)" />
         </div>
       )}
 
@@ -313,15 +313,11 @@ export default function DiaryTab({
             return (
               <div
                 key={item.id}
-                className="card timeline-item"
-                style={{
-                  borderColor: '#F3C4B8',
-                  background: '#FFF9F7',
-                }}
+                className="card timeline-item reaction-card"
               >
                 <div className="timeline-header">
                   <div>
-                    <div className="timeline-meta" style={{ color: '#9E3B25' }}>
+                    <div className="timeline-meta reaction-meta">
                       <AlertCircle size={14} />
                       <span>Реакция малыша • {formatTime(item.timestamp)}</span>
                     </div>
@@ -400,14 +396,7 @@ export default function DiaryTab({
                 <button
                   type="button"
                   onClick={onOpenClarifications}
-                  className="btn"
-                  style={{
-                    background: 'var(--coral-light)',
-                    color: '#9E3B25',
-                    fontSize: 12.5,
-                    padding: '8px 12px',
-                    justifyContent: 'space-between',
-                  }}
+                  className="btn clarify-btn"
                 >
                   <span>Есть неуточнённый ингредиент — ответить</span>
                   <ChevronRight size={16} />

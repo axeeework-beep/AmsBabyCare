@@ -135,12 +135,12 @@ export default function TrafficLightTab({ products }) {
                 </span>
               </div>
 
-              <div style={{ fontSize: 13, color: 'var(--text)', background: 'var(--bg)', padding: '9px 12px', borderRadius: 12 }}>
+              <div style={{ fontSize: 13, color: 'var(--text)', background: 'var(--glass-muted)', padding: '9px 12px', borderRadius: 12 }}>
                 {p.recommendation}
               </div>
 
               {p.linkedReactions && p.linkedReactions.length > 0 && (
-                <div style={{ fontSize: 12, color: '#9E3B25' }}>
+                <div className="reaction-meta" style={{ fontSize: 12 }}>
                   Связанные реакции: {p.linkedReactions.map((r) => r.label).join(', ')}
                 </div>
               )}
